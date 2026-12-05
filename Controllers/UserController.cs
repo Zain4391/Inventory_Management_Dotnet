@@ -5,6 +5,8 @@ using Inventory_Management_dotnet.Models.Entities;
 using Inventory_Management_dotnet.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.JsonWebTokens;
+using System.Security.Claims;
 
 namespace Inventory_Management_dotnet.Controllers;
 
@@ -31,7 +33,11 @@ public class UserController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<UpdateUserResponseDto>> UpdateUserFields(Guid id, [FromBody] UpdateUserRequestDto updateUserRequestDto)
     {
-        var response = await _userService.UpdateUser(updateUserRequestDto, id);
+        // caller identity comes from the validated JWT, never from the request
+        string? callerId = User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+        bool callerIsAdmin = User.IsInRole(Roles.Admin);
+
+        var response = await _userService.UpdateUser(updateUserRequestDto, id, callerId, callerIsAdmin);
         return Ok(response);
     }
 

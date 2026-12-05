@@ -9,5 +9,5 @@ public interface IUserService
 {
     Task<PageResult<UserResponseDto>> GetAllUsers(UserQueryRequest userQueryRequest);
     Task<UserResponseDto> GetUserById(Guid id);
-    Task<UpdateUserResponseDto> UpdateUser(UpdateUserRequestDto updateUserRequestDto, Guid id);
+    Task<UpdateUserResponseDto> UpdateUser(UpdateUserRequestDto updateUserRequestDto, Guid id, string? callerId, bool callerIsAdmin);
 }

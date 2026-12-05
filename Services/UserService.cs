@@ -97,19 +97,29 @@ public class UserService : IUserService
         return response;
     }
 
-    public async Task<UpdateUserResponseDto> UpdateUser(UpdateUserRequestDto updateUserResponseDto, Guid id)
+    public async Task<UpdateUserResponseDto> UpdateUser(UpdateUserRequestDto updateUserResponseDto, Guid id, string? callerId, bool callerIsAdmin)
     {
+        _logger.LogInformation("Updating User with ID: {id}", id);
+
+        // the caller id comes from the token's sub claim, a missing or malformed one means the token is unusable
+        if(!Guid.TryParse(callerId, out Guid callerGuid))
+        {
+            _logger.LogWarning("Update of User {id} rejected: caller has no valid sub claim", id);
+            throw new UnauthorizedException("Invalid user, please log in again");
+        }
+
+        // checked before loading the user so Staff cannot probe which ids exist (403, not 404)
+        if(!callerIsAdmin && callerGuid != id)
+        {
+            _logger.LogWarning("User {callerId} is not allowed to update User {id}", callerGuid, id);
+            throw new ForbiddenException("You can only update your own account");
+        }
+
         AppUser? user = await _userManager.FindByIdAsync(id.ToString());
         if(user is null)
         {
-            _logger.LogError("User with {id} not found", id);
-            throw new NotFoundException($"User with {id} not found", id);
-        }
-
-        if(id != user.Id)
-        {
-            _logger.LogError("User ids do not match");
-            throw new UnauthorizedException("Invalid user, please enter valid credentials");
+            _logger.LogWarning("User with {id} not found", id);
+            throw new NotFoundException("User", id);
         }
 
         if(updateUserResponseDto.Age.HasValue)
