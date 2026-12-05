@@ -127,14 +127,7 @@ public class FileStorageService : IFileStorageService
         Guid imageId = Guid.NewGuid();
         await _productRepository.AddImage(imageId, imageUrl, product.Id);
 
-        // map to DTO
-        ProductImageResponseDto dto = new()
-        {
-            Id = imageId,
-            ImageUrl = imageUrl
-        };
-
-        return dto;
+        return MapProductImage(imageId, imageUrl);
     }
 
     public async Task<List<ProductImageResponseDto>> GetAllImages(Guid id)
@@ -142,13 +135,19 @@ public class FileStorageService : IFileStorageService
         _logger.LogDebug("Getting All Images for {ProductId}", id);
         List<ProductImage> response = await _productRepository.GetAllImages(id);
 
-        // Map to DTO
-        List<ProductImageResponseDto> dto = response.Select(i => new ProductImageResponseDto
-        {
-            Id = i.Id,
-            ImageUrl = i.ImageUrl
-        }).ToList();
+        return response.Select(i => MapProductImage(i.Id, i.ImageUrl)).ToList();
+    }
 
-        return dto;
+    /*
+        Single ProductImage -> DTO mapping for all methods.
+        Takes id + url because AddImage only has those (the repository doesn't return the entity).
+    */
+    private static ProductImageResponseDto MapProductImage(Guid id, string imageUrl)
+    {
+        return new ProductImageResponseDto
+        {
+            Id = id,
+            ImageUrl = imageUrl
+        };
     }
 }

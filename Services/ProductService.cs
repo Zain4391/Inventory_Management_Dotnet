@@ -36,17 +36,7 @@ public class ProductService : IProductService
 
         _logger.LogInformation("Created Product with ID: {id}", response.Id);
 
-        ProductResponseDto dto = new()
-        {
-            Id = response.Id,
-            Name = response.Name,
-            Description = response.Description,
-            Category = response.Category,
-            Quantity = response.Quantity,
-            Price = response.Price
-        };
-
-        return dto;
+        return MapProduct(response);
     }
 
     public async Task<PageResult<ProductResponseDto>> GetAllProducts (ProductQueryRequest productQueryRequest)
@@ -76,20 +66,7 @@ public class ProductService : IProductService
 
         return new PageResult<ProductResponseDto>
         {
-            Items = products.Items.Select(p => new ProductResponseDto
-            {
-                Id = p.Id,
-                Name = p.Name,
-                Description = p.Description,
-                Category = p.Category,
-                Quantity = p.Quantity,
-                Price = p.Price,
-                ProductImages = p.Images.Select(pi => new ProductImageResponseDto
-                {
-                    Id = pi.Id,
-                    ImageUrl = pi.ImageUrl
-                }).ToList()
-            }),
+            Items = products.Items.Select(MapProduct),
             Page = products.Page,
             PageSize = products.PageSize,
             TotalCount = products.TotalCount
@@ -108,7 +85,13 @@ public class ProductService : IProductService
            throw new NotFoundException("Product", id);
         }
 
-        ProductResponseDto response = new()
+        return MapProduct(product);
+    }
+
+    // Single Product -> DTO mapping for all methods
+    private static ProductResponseDto MapProduct(Product product)
+    {
+        return new ProductResponseDto
         {
             Id = product.Id,
             Name = product.Name,
@@ -116,14 +99,16 @@ public class ProductService : IProductService
             Category = product.Category,
             Quantity = product.Quantity,
             Price = product.Price,
-
-            ProductImages = product.Images.Select(image => new ProductImageResponseDto
-            {
-                Id = image.Id,
-                ImageUrl = image.ImageUrl
-            }).ToList()
+            ProductImages = product.Images.Select(MapProductImage).ToList()
         };
+    }
 
-        return response;
+    private static ProductImageResponseDto MapProductImage(ProductImage image)
+    {
+        return new ProductImageResponseDto
+        {
+            Id = image.Id,
+            ImageUrl = image.ImageUrl
+        };
     }
 }
