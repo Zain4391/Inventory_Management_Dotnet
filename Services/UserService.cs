@@ -48,24 +48,7 @@ public class UserService : IUserService
         PageResult<AppUser> users  =await _userRepository.GetAllUsers(userQueryRequest);
         return new PageResult<UserResponseDto>
         {
-            Items = users.Items.Select(u => new UserResponseDto
-            {
-                Id = u.Id,
-                Name = u.Name,
-                Email = u.Email!,
-                Gender = u.Gender,
-                CreatedAt = u.CreatedAt,
-                Orders = u.Orders.Select(o => new OrderResponseDto
-                {
-                    Id = o.Id,
-                    Total_items = o.Total_items,
-                    Total_price = o.Total_price,
-                    Delivery_address = o.Delivery_address,
-                    CreatedAt = o.CreatedAt,
-                    Delivery_date = o.Delivery_date,
-                    Order_status = o.Order_status
-                }).ToList()
-            }),
+            Items = users.Items.Select(MapUser),
             Page = users.Page,
             PageSize = users.PageSize,
             TotalCount = users.TotalCount
@@ -85,16 +68,7 @@ public class UserService : IUserService
            throw new NotFoundException("User", id);
         }
 
-        UserResponseDto response = new()
-        {
-          Id = user.Id,
-          Name = user.Name,
-          Email = user.Email!,
-          Gender = user.Gender,
-          CreatedAt = user.CreatedAt 
-        };
-
-        return response;
+        return MapUser(user);
     }
 
     public async Task<UpdateUserResponseDto> UpdateUser(UpdateUserRequestDto updateUserResponseDto, Guid id, string? callerId, bool callerIsAdmin)
@@ -167,5 +141,48 @@ public class UserService : IUserService
 
         return dto;
 
+    }
+
+    /*
+        Single AppUser -> DTO mapping for all methods.
+        Orders are only filled when the repository includes them (GetAllUsers does, GetUserById does not).
+    */
+    private static UserResponseDto MapUser(AppUser user)
+    {
+        return new UserResponseDto
+        {
+            Id = user.Id,
+            Name = user.Name,
+            Email = user.Email!,
+            Gender = user.Gender,
+            CreatedAt = user.CreatedAt,
+            Orders = user.Orders.Select(MapOrder).ToList()
+        };
+    }
+
+    /*
+        Order mapping for the user listing. GetAllUsers includes Orders.Items.Product, so line items
+        are filled there. GetUserById doesn't load orders at all, so its Orders stay [].
+    */
+    private static OrderResponseDto MapOrder(Order order)
+    {
+        return new OrderResponseDto
+        {
+            Id = order.Id,
+            Total_items = order.Total_items,
+            Total_price = order.Total_price,
+            Delivery_address = order.Delivery_address,
+            CreatedAt = order.CreatedAt,
+            Delivery_date = order.Delivery_date,
+            Order_status = order.Order_status,
+            Items = order.Items.Select(i => new OrderItemResponseDto
+            {
+                ProductId = i.ProductId,
+                ProductName = i.Product.Name,
+                Quantity = i.Quantity,
+                UnitPrice = i.UnitPrice,
+                LineTotal = i.Quantity * i.UnitPrice
+            }).ToList()
+        };
     }
 }

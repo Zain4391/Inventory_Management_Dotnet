@@ -17,7 +17,12 @@ public class UserRepository : IUserRepository
 
     public async Task<PageResult<AppUser>> GetAllUsers(UserQueryRequest userQueryRequest)
     {
-        IQueryable<AppUser> query = _userContext.Users.AsNoTracking().Include(u => u.Orders);
+        // split query: users -> orders -> items -> product in one JOIN would repeat each user's columns per item row
+        IQueryable<AppUser> query = _userContext.Users.AsNoTracking()
+            .Include(u => u.Orders)
+                .ThenInclude(o => o.Items)
+                    .ThenInclude(i => i.Product)
+            .AsSplitQuery();
 
         if(!string.IsNullOrEmpty(userQueryRequest.Name))
         {
@@ -39,17 +44,18 @@ public class UserRepository : IUserRepository
             query = query.Where(p => p.Age <= userQueryRequest.MaxAge);
         }
 
+        // Id tie-breaker keeps paging deterministic, split queries need a stable order across their round trips
         query = userQueryRequest.SortBy?.ToLower() switch
         {
             "createdat" => userQueryRequest.SortDescending
-                ? query.OrderByDescending(p => p.CreatedAt)
-                : query.OrderBy(p => p.CreatedAt),
+                ? query.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
+                : query.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id),
 
             "name" => userQueryRequest.SortDescending
-                ? query.OrderByDescending(p => p.Name)
-                : query.OrderBy(p => p.Name),
+                ? query.OrderByDescending(p => p.Name).ThenBy(p => p.Id)
+                : query.OrderBy(p => p.Name).ThenBy(p => p.Id),
 
-            _ => query.OrderBy(p => p.Name)
+            _ => query.OrderBy(p => p.Name).ThenBy(p => p.Id)
         };
 
         var totalCount = await query.CountAsync();
