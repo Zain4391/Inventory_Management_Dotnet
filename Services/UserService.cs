@@ -161,8 +161,8 @@ public class UserService : IUserService
     }
 
     /*
-        Order summary for the user listing. Items are not mapped: the user queries don't include
-        Order.Items/Product, so they stay [] (same JSON as before).
+        Order mapping for the user listing. GetAllUsers includes Orders.Items.Product, so line items
+        are filled there. GetUserById doesn't load orders at all, so its Orders stay [].
     */
     private static OrderResponseDto MapOrder(Order order)
     {
@@ -174,7 +174,15 @@ public class UserService : IUserService
             Delivery_address = order.Delivery_address,
             CreatedAt = order.CreatedAt,
             Delivery_date = order.Delivery_date,
-            Order_status = order.Order_status
+            Order_status = order.Order_status,
+            Items = order.Items.Select(i => new OrderItemResponseDto
+            {
+                ProductId = i.ProductId,
+                ProductName = i.Product.Name,
+                Quantity = i.Quantity,
+                UnitPrice = i.UnitPrice,
+                LineTotal = i.Quantity * i.UnitPrice
+            }).ToList()
         };
     }
 }
